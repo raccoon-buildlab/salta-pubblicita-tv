@@ -67,6 +67,7 @@ class FastLounge(Base):
         self._dur = 0.0
         self._playing = False
         self._ad_pos = 0.0
+        self._content_play = asyncio.Event()
 
     # ---------- eventi ----------
     async def _process_event(self, t, args):
@@ -87,6 +88,8 @@ class FastLounge(Base):
                 if self._dur > 0 and abs(dur - self._dur) < 1.5:
                     self._pos, self._pos_t = ct, now
                     self._playing = d.get("state") == "1"
+                    if self._playing:
+                        self._content_play.set()
             except ValueError:
                 pass
         if t == "onVolumeChanged":
@@ -162,9 +165,17 @@ class FastLounge(Base):
                 return
             self.logger.info("Ad non saltabile: ricarico %s e riprendo da %.0fs", cid, pos)
             self._last_reload = now
+            self._content_play.clear()
             await self.play_video(cid)
-            await asyncio.sleep(1.2)
-            if pos > 3:
+            # aspetta che il video stia davvero andando, poi correggi la posizione
+            try:
+                await asyncio.wait_for(self._content_play.wait(), 8)
+            except asyncio.TimeoutError:
+                pass
+            await asyncio.sleep(0.3)
+            cur = self._pos + ((time.monotonic() - self._pos_t) if self._playing else 0)
+            if pos > 3 and abs(cur - pos) > 1.5:
+                self.logger.info("Posizione %.1fs invece di %.1fs: correggo", cur, pos)
                 await self.seek_to(pos)
             self._ad_end()
             await self.mute(False)
