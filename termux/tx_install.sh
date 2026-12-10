@@ -1,11 +1,8 @@
-set -x
+# Uso: bash tx_install.sh VERSIONE   (lanciato da setup/2-installa.sh)
 APT="apt-get -y -o Dpkg::Options::=--force-confnew -o Dpkg::Options::=--force-confdef"
-dpkg --configure -a --force-confnew 2>&1 | tail -3
-$APT update 2>&1 | tail -2
-$APT full-upgrade 2>&1 | tail -3
-$APT install python android-tools clang make binutils libffi openssl 2>&1 | tail -3
-python --version
-pip install --upgrade pip wheel 2>&1 | tail -2
-pip install iSponsorBlockTV 2>&1 | tail -25
-iSponsorBlockTV --help 2>&1 | head -20
-echo INSTALL_DONE
+set -x
+dpkg --configure -a --force-confnew
+$APT update && $APT full-upgrade || exit 1
+$APT install python android-tools termux-api util-linux clang make binutils libffi openssl || exit 1
+# isbtv-lite.py estende le classi interne: la versione va tenuta fissa
+pip install wheel "iSponsorBlockTV==$1" "pyytlounge==3.3.0"

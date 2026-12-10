@@ -1,39 +1,25 @@
+# Uso: python pair.py CODICE
+# Collega la TV e scrive ~/isbtv/config.json. Non stampa lo screen_id: e' riservato.
 import asyncio, json, os, sys
 import aiohttp
 from iSponsorBlockTV import api_helpers, helpers
 
 DATA = os.path.expanduser("~/isbtv")
+PATH = os.path.join(DATA, "config.json")
 os.makedirs(DATA, exist_ok=True)
-TV_IP = os.environ.get("TV_IP", "")
 
-async def main():
-    cfg = helpers.Config(DATA)
+
+async def pair(code):
     async with aiohttp.ClientSession() as ws:
-        api = api_helpers.ApiHelper(cfg, ws)
-        code = sys.argv[1] if len(sys.argv) > 1 else None
-        if code:
-            dev = await api.pair_with_code(code)
-            devs = [dev] if dev else []
-        else:
-            devs = []
-            async def collect():
-                async for d in api.discover_youtube_devices_dial():
-                    print("seen:", d, flush=True)
-                    devs.append(d)
-            try:
-                await asyncio.wait_for(collect(), 40)
-            except asyncio.TimeoutError:
-                pass
-            devs = [d for d in devs if d and TV_IP in json.dumps(d, default=str)] or devs
-        print("FOUND:", json.dumps(devs, default=str))
-        return devs
+        return await api_helpers.ApiHelper(helpers.Config(DATA), ws).pair_with_code(code)
 
-devs = asyncio.run(main())
-devs = [d for d in devs if d]
-if not devs:
-    print("NO_DEVICE"); sys.exit(1)
+
+dev = asyncio.run(pair(sys.argv[1]))
+if not dev:
+    print("COLLEGA_FALLITO: codice sbagliato o scaduto")
+    sys.exit(1)
 conf = {
-    "devices": [{"screen_id": d["screen_id"], "name": d.get("name", "TV"), "offset": 0} for d in devs[:1]],
+    "devices": [{"screen_id": dev["screen_id"], "name": dev.get("name", "TV"), "offset": 0}],
     "apikey": "",
     "skip_categories": ["sponsor", "selfpromo", "intro", "outro", "interaction"],
     "channel_whitelist": [],
@@ -45,6 +31,6 @@ conf = {
     "join_name": "Salta pubblicita",
     "use_proxy": False,
 }
-with open(DATA + "/config.json", "w") as f:
+with open(os.open(PATH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
     json.dump(conf, f, indent=2)
-print("CONFIG_WRITTEN", conf["devices"])
+print("COLLEGA_OK:", conf["devices"][0]["name"])
