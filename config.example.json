@@ -1,0 +1,27 @@
+{
+  "devices": [
+    {
+      "screen_id": "SCREEN_ID_DELLA_TV",
+      "name": "YouTube on TV",
+      "offset": 0
+    }
+  ],
+  "apikey": "",
+  "skip_categories": [
+    "sponsor",
+    "selfpromo",
+    "intro",
+    "outro",
+    "interaction"
+  ],
+  "channel_whitelist": [],
+  "skip_count_tracking": true,
+  "mute_ads": true,
+  "skip_ads": true,
+  "minimum_skip_length": 1,
+  "auto_play": true,
+  "join_name": "Salta pubblicita",
+  "use_proxy": false,
+  "fast_close_ads": true,
+  "fast_close_delay": 3
+}
