@@ -37,7 +37,7 @@ class Config:
         self.join_name = "iSponsorBlockTV"
         self.use_proxy = False
         self.fast_close_ads = True
-        self.fast_close_delay = 3.0
+        self.fast_close_delay = 2.0
         self.sponsorblock_api_url = SponsorBlock_api
         with open(os.path.join(data_dir, "config.json"), encoding="utf-8") as f:
             for k, v in json.load(f).items():
@@ -144,12 +144,12 @@ class FastLounge(Base):
             await asyncio.sleep(self._delay)
             if not self._in_ad:
                 return
-            # rete di sicurezza: Salta (se gia' disponibile non costa nulla)
-            await self.skip_ad()
-            await asyncio.sleep(0.8)
-            if not self._in_ad:
-                self.logger.info("Ad chiusa con Salta dopo %.1fs", time.monotonic() - t0)
-                return
+            if self._delay >= 5:  # il pulsante Salta compare solo dopo 5s
+                await self.skip_ad()
+                await asyncio.sleep(0.8)
+                if not self._in_ad:
+                    self.logger.info("Ad chiusa con Salta dopo %.1fs", time.monotonic() - t0)
+                    return
             now = time.monotonic()
             self._reload_hist = [x for x in self._reload_hist if now - x < 120]
             if len(self._reload_hist) >= 3 or not cid:
