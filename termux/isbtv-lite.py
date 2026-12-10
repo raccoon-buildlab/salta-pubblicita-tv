@@ -4,7 +4,7 @@
 #   ricarica il video e torna al punto in cui eri (funziona anche sulle non saltabili)
 # - volume: toglie il muto solo se l'ha messo lui, mai a volume 0, e
 #   ripara un muto rimasto appeso (file flag) all'avvio
-import asyncio, json, logging, os, sys, time, types
+import asyncio, json, logging, os, sys, threading, time, types
 
 import iSponsorBlockTV
 for _m in ("chromecast_client", "dial_client"):
@@ -251,6 +251,20 @@ class FastLounge(Base):
 
 
 ytlounge.YtLoungeApi = FastLounge
+
+
+# Chiusura immediata: quella originale puo' restare appesa e lasciare copie attive.
+# Un muto rimasto viene tolto al prossimo avvio grazie a MUTE_FLAG.
+isb_main.handle_signal = lambda signum, frame: os._exit(0)
+
+
+def _exit_with_parent(parent):
+    while os.getppid() == parent:
+        time.sleep(5)
+    os._exit(0)
+
+
+threading.Thread(target=_exit_with_parent, args=(os.getppid(),), daemon=True).start()
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
