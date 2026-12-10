@@ -154,7 +154,8 @@ class FastLounge(Base):
             t0 = time.monotonic()
             target = self._ad_pos if cid == self._vid else 0.0
             # tentativo istantaneo: salta alla fine della pubblicita'
-            if getattr(CFG, "try_seek_ad", True) and self._ad_dur > 1:
+            # provato il 10/12: la TV ignora seekTo durante l'ad -> disattivato
+            if getattr(CFG, "try_seek_ad", False) and self._ad_dur > 1:
                 await asyncio.sleep(0.5)
                 self._protect = True  # la fine dell'ad non deve cancellare questo task
                 self._content_play.clear()
