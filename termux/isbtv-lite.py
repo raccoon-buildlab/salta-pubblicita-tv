@@ -63,15 +63,30 @@ class FastLounge(Base):
         self._reload_hist = []
         self._last_ad_evt = 0.0
         self._guard = None
+        self._pos_t = 0.0
+        self._dur = 0.0
+        self._playing = False
+        self._ad_pos = 0.0
 
     # ---------- eventi ----------
     async def _process_event(self, t, args):
         d = args[0] if args and isinstance(args[0], dict) else {}
+        now = time.monotonic()
         if t == "nowPlaying" and d.get("videoId"):
-            self._vid = d["videoId"]
-        if t in ("nowPlaying", "onStateChange") and not self._in_ad and d.get("state") == "1":
+            if d["videoId"] != self._vid:
+                self._vid, self._pos, self._pos_t, self._dur = d["videoId"], 0.0, now, 0.0
             try:
-                self._pos = float(d.get("currentTime") or 0)
+                if float(d.get("duration") or 0) > 0:
+                    self._dur = float(d["duration"])
+            except ValueError:
+                pass
+        # posizione del VIDEO (non della pubblicita'): solo eventi con la durata del video
+        if t in ("nowPlaying", "onStateChange") and d.get("currentTime") is not None:
+            try:
+                dur, ct = float(d.get("duration") or 0), float(d["currentTime"])
+                if self._dur > 0 and abs(dur - self._dur) < 1.5:
+                    self._pos, self._pos_t = ct, now
+                    self._playing = d.get("state") == "1"
             except ValueError:
                 pass
         if t == "onVolumeChanged":
@@ -87,6 +102,8 @@ class FastLounge(Base):
         if t == "onAdStateChange" and d.get("adState") not in (None, "0"):
             self._last_ad_evt = time.monotonic()
         if t == "adPlaying":
+            if not self._in_ad:  # inizio raffica: congela la posizione stimata del video
+                self._ad_pos = self._pos + ((now - self._pos_t) if self._playing else 0)
             self._in_ad = True
             self._last_ad_evt = time.monotonic()
             if not self._guard or self._guard.done():
@@ -139,7 +156,10 @@ class FastLounge(Base):
                 self.logger.info("Ricarica non tentata (limite/ID mancante)")
                 return
             self._reload_hist.append(now)
-            pos = self._pos if cid == self._vid else 0.0
+            pos = self._ad_pos if cid == self._vid else 0.0
+            if self._dur and pos > self._dur - 3:  # ad di fine video: ricaricare non serve
+                self.logger.info("Ad a fine video: nessuna ricarica")
+                return
             self.logger.info("Ad non saltabile: ricarico %s e riprendo da %.0fs", cid, pos)
             self._last_reload = now
             await self.play_video(cid)
