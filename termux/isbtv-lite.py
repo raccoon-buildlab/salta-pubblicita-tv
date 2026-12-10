@@ -37,7 +37,7 @@ class Config:
         self.join_name = "iSponsorBlockTV"
         self.use_proxy = False
         self.fast_close_ads = True
-        self.fast_close_delay = 2.0
+        self.fast_close_delay = 3.0
         self.sponsorblock_api_url = SponsorBlock_api
         with open(os.path.join(data_dir, "config.json"), encoding="utf-8") as f:
             for k, v in json.load(f).items():
@@ -105,7 +105,9 @@ class FastLounge(Base):
         if t == "onAdStateChange" and d.get("adState") not in (None, "0"):
             self._last_ad_evt = time.monotonic()
         if t == "adPlaying":
-            if not self._in_ad:  # inizio raffica: congela la posizione stimata del video
+            # inizio raffica: congela la posizione del video, ma NON dopo una nostra
+            # ricarica recente (YouTube li' rimette una posizione salvata vecchia)
+            if not self._in_ad and now - self._last_reload > 25:
                 self._ad_pos = self._pos + ((now - self._pos_t) if self._playing else 0)
             self._in_ad = True
             self._last_ad_evt = time.monotonic()
