@@ -68,6 +68,8 @@ class FastLounge(Base):
         self._playing = False
         self._ad_pos = 0.0
         self._content_play = asyncio.Event()
+        self._ad_dur = 0.0
+        self._protect = False
 
     # ---------- eventi ----------
     async def _process_event(self, t, args):
@@ -111,6 +113,10 @@ class FastLounge(Base):
                 self._ad_pos = self._pos + ((now - self._pos_t) if self._playing else 0)
             self._in_ad = True
             self._last_ad_evt = time.monotonic()
+            try:
+                self._ad_dur = float(d.get("duration") or 0)
+            except ValueError:
+                self._ad_dur = 0.0
             if not self._guard or self._guard.done():
                 self._guard = asyncio.create_task(self._mute_guard())
             cid = d.get("contentVideoId") or self._vid
@@ -138,7 +144,7 @@ class FastLounge(Base):
 
     def _ad_end(self):
         self._in_ad = False
-        if self._ad_task:
+        if self._ad_task and not self._protect:
             self._ad_task.cancel()
             self._ad_task = None
 
@@ -146,7 +152,23 @@ class FastLounge(Base):
     async def _fast_close(self, cid):
         try:
             t0 = time.monotonic()
-            await asyncio.sleep(self._delay)
+            target = self._ad_pos if cid == self._vid else 0.0
+            # tentativo istantaneo: salta alla fine della pubblicita'
+            if getattr(CFG, "try_seek_ad", True) and self._ad_dur > 1:
+                await asyncio.sleep(0.5)
+                self._protect = True  # la fine dell'ad non deve cancellare questo task
+                self._content_play.clear()
+                await self.seek_to(round(self._ad_dur - 0.3, 1))
+                for _ in range(15):
+                    await asyncio.sleep(0.1)
+                    if not self._in_ad:
+                        self.logger.info("Ad chiusa con seek in %.1fs", time.monotonic() - t0)
+                        await self._verify_pos(target)
+                        await self.mute(False)
+                        return
+                self._protect = False
+                self.logger.info("Seek sull'ad ignorato: passo alla ricarica")
+            await asyncio.sleep(max(0.0, self._delay - (time.monotonic() - t0)))
             if not self._in_ad:
                 return
             if self._delay >= 5:  # il pulsante Salta compare solo dopo 5s
@@ -168,17 +190,9 @@ class FastLounge(Base):
             self.logger.info("Ad non saltabile: ricarico %s e riprendo da %.0fs", cid, pos)
             self._last_reload = now
             self._content_play.clear()
+            self._protect = True
             await self.play_video(cid)
-            # aspetta che il video stia davvero andando, poi correggi la posizione
-            try:
-                await asyncio.wait_for(self._content_play.wait(), 8)
-            except asyncio.TimeoutError:
-                pass
-            await asyncio.sleep(0.3)
-            cur = self._pos + ((time.monotonic() - self._pos_t) if self._playing else 0)
-            if pos > 3 and abs(cur - pos) > 1.5:
-                self.logger.info("Posizione %.1fs invece di %.1fs: correggo", cur, pos)
-                await self.seek_to(pos)
+            await self._verify_pos(pos)
             self._ad_end()
             await self.mute(False)
             self.logger.info("Ad chiusa con ricarica dopo %.1fs", time.monotonic() - t0)
@@ -186,6 +200,20 @@ class FastLounge(Base):
             pass
         except Exception as e:
             self.logger.warning("fast_close errore: %s", e)
+        finally:
+            self._protect = False
+
+    async def _verify_pos(self, pos):
+        # aspetta che il video stia davvero andando, poi correggi la posizione
+        try:
+            await asyncio.wait_for(self._content_play.wait(), 8)
+        except asyncio.TimeoutError:
+            pass
+        await asyncio.sleep(0.3)
+        cur = self._pos + ((time.monotonic() - self._pos_t) if self._playing else 0)
+        if pos > 3 and abs(cur - pos) > 1.5:
+            self.logger.info("Posizione %.1fs invece di %.1fs: correggo", cur, pos)
+            await self.seek_to(pos)
 
     # ---------- volume ----------
     async def _fix_stuck_mute(self):
