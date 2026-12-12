@@ -100,7 +100,7 @@ Deve risultare il controllo attivo, **una sola copia** di controllo e programma 
 
 Spiega infine all'utente che:
 - ogni pubblicità resta in muto per circa 6-8 secondi, poi il video riprende dal punto giusto;
-- dopo aver riacceso la TV possono servire fino a 15 minuti o più; aprire Termux lo avvia subito.
+- dopo uno spegnimento completo della TV il programma potrebbe non ripartire da solo: in quel caso basta aprire Termux una volta, oppure rilanciare `4-avvia.sh`.
 
 ## Aggiornare o togliere
 

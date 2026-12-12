@@ -53,7 +53,7 @@ Contiene lo `screen_id`, che permette di comandare YouTube sulla TV: **non va pu
 ## Limiti noti
 
 - Il debug di rete (ADB) della TV deve restare attivo. Non esporre la porta 5555 su Internet.
-- La ripartenza automatica dopo un riavvio completo della TV non è ancora stata verificata.
+- **Dopo un riavvio completo della TV il programma non resta attivo da solo.** Il controllo ogni 15 minuti lo fa ripartire, ma Android chiude Termux circa un minuto dopo. `keepalive.sh` ora lo tiene come lavoro attivo di Termux: correzione non ancora verificata. Finché non lo è, dopo un riavvio va rilanciato `setup/4-avvia.sh` o aperto Termux.
 - L'installazione da zero segue i passaggi usati sulla prima TV, ma non è ancora stata ripetuta su una seconda.
 - Al massimo 3 ricariche ogni 2 minuti, per non entrare in un ciclo.
 - Chiudere le pubblicità in questo modo può violare i termini di servizio di YouTube. Il modo ufficiale per non averle è YouTube Premium.
