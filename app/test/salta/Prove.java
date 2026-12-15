@@ -36,6 +36,7 @@ public final class Prove {
         Logica l;
 
         Finto(String... mem) {
+            memoria.put("attesa", "3000");
             for (int i = 0; i < mem.length; i += 2) memoria.put(mem[i], mem[i + 1]);
             l = new Logica(this);
         }
@@ -120,14 +121,14 @@ public final class Prove {
         verifica("scende a 2,5s", f.l.attesa() == 2500 && "2500".equals(f.memoria.get("attesa")));
 
         // ricomparsa: sale e non scende piu' fin li'
-        f = new Finto("attesa", "1000");
+        f = new Finto("attesa", "1500");
         f.video("A", 100);
         f.pubblicita("A");
-        f.passa(1_000);
+        f.passa(1_500);
         f.passa(1_500);
         f.pubblicita("A");
-        verifica("sale a 2s", f.l.attesa() == 2000 && "1500".equals(f.memoria.get("minimo")));
-        f.passa(2_000);
+        verifica("sale a 2,5s", f.l.attesa() == 2500 && "2000".equals(f.memoria.get("minimo")));
+        f.passa(2_500);
         verifica("ricarica di nuovo dallo stesso punto", f.conta("setPlaylist") == 2
                 && f.ultimo("setPlaylist").contains("100.00"));
         f.suona(80);
@@ -186,6 +187,52 @@ public final class Prove {
         verifica("all'inizio riparte da capo", f.ultimo("setPlaylist").equals("setPlaylist[videoId, B]"));
         f.passa(10_000);
         verifica("audio di nuovo acceso anche senza conferma", f.ultimo("setVolume").contains("false"));
+
+        // gli eventi veri della prima pubblicita' chiusa sulla TV (15/12): la durata del video non e' ancora nota
+        f = new Finto();
+        f.ev("nowPlaying", "videoId", "U", "state", "3", "currentTime", "0", "duration", "0", "loadedTime", "0", "seekableEndTime", "0");
+        f.ev("onStateChange", "state", "-1", "currentTime", "0", "duration", "15.041", "loadedTime", "0", "seekableEndTime", "0");
+        f.ev("adPlaying", "adState", "-1", "currentTime", "0", "duration", "15.041", "contentVideoId", "U", "isSkipEnabled", "false");
+        f.ev("onStateChange", "state", "1081", "currentTime", "0.113", "duration", "15.041", "loadedTime", "0", "seekableEndTime", "0");
+        f.ev("onAdStateChange", "adState", "1", "currentTime", "0", "isSkipEnabled", "false");
+        f.ev("nowPlaying", "videoId", "U", "state", "1081", "adState", "1", "currentTime", "1.184", "duration", "15.041", "loadedTime", "15.01", "seekableEndTime", "15.015");
+        f.passa(3_000);
+        f.ev("onStateChange", "state", "1081", "currentTime", "3.658", "duration", "15.041", "loadedTime", "0", "seekableEndTime", "0");
+        f.ev("nowPlaying", "videoId", "U", "state", "3", "adState", "-1", "currentTime", "0", "duration", "0", "loadedTime", "0", "seekableEndTime", "0");
+        f.ev("onAdStateChange", "adState", "0", "currentTime", "0", "isSkipEnabled", "false");
+        f.passa(2_700);
+        verifica("ancora muto mentre carica", f.conta("setVolume") == 1);
+        f.ev("onStateChange", "state", "1", "currentTime", "0.472", "duration", "1453.281", "loadedTime", "13.313", "seekableEndTime", "1453.252");
+        verifica("audio appena il video riparte", f.ultimo("setVolume").contains("false"));
+        f.passa(60_000);
+        verifica("una sola ricarica, nessuno spostamento", f.conta("setPlaylist") == 1 && f.conta("seekTo") == 0);
+
+        // eventi veri a meta' video (15/12): YouTube carica da 2525 invece che da 2547
+        f = new Finto();
+        f.ev("nowPlaying", "videoId", "V", "state", "1", "currentTime", "2547", "duration", "3050.521", "loadedTime", "2560", "seekableEndTime", "3050.4");
+        f.ev("onStateChange", "state", "1", "currentTime", "0", "duration", "15", "loadedTime", "0", "seekableEndTime", "0");
+        f.ev("adPlaying", "adState", "-1", "currentTime", "0", "duration", "15.041", "contentVideoId", "V", "isSkipEnabled", "false");
+        f.passa(3_000);
+        f.ev("nowPlaying", "videoId", "V", "state", "3", "adState", "-1", "currentTime", "0", "duration", "0", "loadedTime", "0", "seekableEndTime", "0");
+        f.ev("onAdStateChange", "adState", "0");
+        f.ev("onStateChange", "state", "-1", "currentTime", "2547", "duration", "3050.521", "loadedTime", "0", "seekableEndTime", "0");
+        verifica("non sposta prima del tempo", f.conta("seekTo") == 0);
+        f.ev("onStateChange", "state", "-1", "currentTime", "2525", "duration", "3050.521", "loadedTime", "0", "seekableEndTime", "3050.4474");
+        f.ev("onStateChange", "state", "3", "currentTime", "2525", "duration", "3050.521", "loadedTime", "0", "seekableEndTime", "3050.4474");
+        verifica("sposta mentre carica, una volta sola", f.conta("seekTo") == 1 && f.ultimo("seekTo").contains("2547.00"));
+        verifica("resta muto finche' carica", f.conta("setVolume") == 1);
+        f.ev("onStateChange", "state", "1", "currentTime", "2547.1", "duration", "3050.521", "loadedTime", "2560", "seekableEndTime", "3050.4474");
+        f.passa(1_000);
+        verifica("ripartito al punto giusto: audio e nessun altro spostamento", f.conta("seekTo") == 1 && f.ultimo("setVolume").contains("false"));
+
+        // video ripartito da solo, senza avviso di fine pubblicita'
+        f = new Finto();
+        f.video("A", 50);
+        f.pubblicita("A");
+        f.passa(1_000);
+        f.suona(50);
+        f.passa(5_000);
+        verifica("video gia' ripartito: niente ricarica", f.conta("setPlaylist") == 0);
 
         // chiusura di YouTube a meta'
         f = new Finto();

@@ -26,13 +26,17 @@ final class Logica {
         void annota(String testo);
     }
 
-    static final long ATTESA_INIZIALE = 3000, ATTESA_MINIMA = 500, ATTESA_MASSIMA = 6000;
+    /** Con 1 secondo la pubblicita' ricompare: provato sulla TV il 15/12. */
+    static final long ATTESA_INIZIALE = 2000, ATTESA_MINIMA = 1500, ATTESA_MASSIMA = 6000;
     private static final long PASSO = 500;
-    private static final int SUCCESSI_PER_SCENDERE = 2;
+    private static final int SUCCESSI_PER_SCENDERE = 2, SUCCESSI_PER_RIPROVARE = 10;
     private static final int MAX_RICARICHE = 3;
     private static final long FINESTRA_RICARICHE = 120_000;
     /** Una pubblicita' entro questo tempo dalla ricarica vuol dire che la ricarica non e' bastata. */
     private static final long RICOMPARSA = 12_000;
+
+    /** Stato che YouTube manda mentre suona una pubblicita'. */
+    private static final String IN_PUBBLICITA = "1081";
 
     private final Mondo m;
 
@@ -49,11 +53,11 @@ final class Logica {
     private boolean pubblicita;
     private String videoDopo = "";
     private double riprendiDa;
-    private long iniziataAlle, ultimoSegnale, ultimoSalta = -10_000;
+    private long iniziataAlle, primaAlle, ultimoSegnale, ultimoSalta = -10_000;
     private Object timerRicarica, timerGuardia;
 
     // ricarica
-    private boolean ricaricando;
+    private boolean ricaricando, spostato;
     private long ultimaRicarica = -1_000_000;
     private Object timerVerifica;
     private final ArrayDeque<Long> ricariche = new ArrayDeque<>();
@@ -152,24 +156,43 @@ final class Logica {
             inRiproduzione = false;
         }
         double dur = Json.numero(d, "duration", 0);
-        if (dur > 0) durata = dur;
+        if (dur > 0 && !IN_PUBBLICITA.equals(Json.testo(d, "state")) && !pubblicita) durata = dur;
         servonoTratti(v);
     }
 
     private void stato(Map<String, Object> d) {
         double dur = Json.numero(d, "duration", 0), pos = Json.numero(d, "currentTime", -1);
-        // durante la pubblicita' arrivano anche durata e posizione della pubblicita': si scartano
-        if (pos < 0 || durata <= 0 || Math.abs(dur - durata) >= 1.5) return;
-        boolean suona = "1".equals(Json.testo(d, "state"));
-        // subito dopo una ricarica arriva ancora un ultimo evento della riproduzione di prima
+        String st = Json.testo(d, "state");
+        if (IN_PUBBLICITA.equals(st)) {
+            if (pubblicita) ultimoSegnale = m.ora();
+            return;
+        }
+        boolean suona = "1".equals(st);
+        // quando si cambia o ricarica un video arriva ancora un ultimo evento di quello di prima
         boolean residuo = d.containsKey("loadedTime") && Json.numero(d, "loadedTime", 1) == 0
                 && Json.numero(d, "seekableEndTime", 1) == 0;
-        if (ricaricando && residuo) return;
+        if (pos < 0 || dur <= 0 || residuo) return;
+        // 1 vuol dire sempre "video in riproduzione"; gli altri stati valgono anche per le
+        // pubblicita', che si riconoscono dalla durata diversa
+        if (suona) durata = dur;
+        else if (Math.abs(dur - durata) >= 1.5) return;
         posizione = pos;
         posizioneAlle = m.ora();
         inRiproduzione = suona;
-        if (suona && ricaricando && timerVerifica == null) timerVerifica = m.dopo(300, this::verifica);
-        if (suona && !ricaricando) audio(true);
+        if (suona && ricaricando) {
+            // se il punto e' gia' giusto l'audio torna subito; per correggerlo si aspetta che il video sia avviato
+            if (!puntoSbagliato()) verifica();
+            else if (timerVerifica == null) timerVerifica = m.dopo(300, this::verifica);
+        } else if (suona) {
+            finePubblicita();
+            audio(true);
+        } else if (ricaricando && !spostato && Json.numero(d, "seekableEndTime", 0) > 0 && puntoSbagliato()) {
+            // YouTube sta caricando dal suo ultimo punto salvato, circa 20 secondi indietro:
+            // correggere ora evita di caricare il video due volte
+            spostato = true;
+            m.annota(String.format(Locale.ROOT, "Carica da %.1fs: lo sposto a %.1fs", pos, riprendiDa));
+            m.comando("seekTo", "newTime", secondi(riprendiDa));
+        }
         programmaTratto();
     }
 
@@ -197,7 +220,10 @@ final class Logica {
             if (!pubblicita || ricaricando) {
                 iniziataAlle = ora;
                 // dopo una nostra ricarica YouTube riparte da un punto vecchio: vale quello gia' salvato
-                if (!ricomparsa) riprendiDa = videoDopo.equals(video) ? posizioneOra() : 0;
+                if (!ricomparsa) {
+                    riprendiDa = videoDopo.equals(video) ? posizioneOra() : 0;
+                    primaAlle = ora;
+                }
                 timerRicarica = ferma(timerRicarica);
             }
             if (ricomparsa) nonBastata();
@@ -243,6 +269,7 @@ final class Logica {
         ricariche.addLast(ora);
         ultimaRicarica = ora;
         ricaricando = true;
+        spostato = false;
         m.annota(String.format(Locale.ROOT, "Ricarico dopo %.1fs, riprendo da %.0fs", (ora - iniziataAlle) / 1000.0, da));
         if (da > 3) m.comando("setPlaylist", "videoId", videoDopo, "currentTime", secondi(da));
         else m.comando("setPlaylist", "videoId", videoDopo);
@@ -251,13 +278,17 @@ final class Logica {
         m.dopo(9000, () -> { if (ricaricando && ultimaRicarica == questa) verifica(); });
     }
 
+    private boolean puntoSbagliato() {
+        return riprendiDa > 3 && videoDopo.equals(video) && Math.abs(posizioneOra() - riprendiDa) > 1.5;
+    }
+
     /** Il video e' ripartito: controlla il punto, ridai l'audio. */
     private void verifica() {
         timerVerifica = ferma(timerVerifica);
         if (!ricaricando) return;
         ricaricando = false;
         double adesso = posizioneOra();
-        boolean corretta = inRiproduzione && riprendiDa > 3 && videoDopo.equals(video) && Math.abs(adesso - riprendiDa) > 1.5;
+        boolean corretta = inRiproduzione && puntoSbagliato();
         if (corretta) {
             m.annota(String.format(Locale.ROOT, "Ripartito da %.1fs invece di %.1fs: correggo", adesso, riprendiDa));
             m.comando("seekTo", "newTime", secondi(riprendiDa));
@@ -268,7 +299,7 @@ final class Logica {
         audio(true);
         programmaTratto();
         m.annota(String.format(Locale.ROOT, "Pubblicita' chiusa in %.1fs (attesa %.1fs%s)",
-                (m.ora() - iniziataAlle) / 1000.0, attesa / 1000.0, corretta ? ", punto corretto" : ""));
+                (m.ora() - primaAlle) / 1000.0, attesa / 1000.0, corretta ? ", punto corretto" : ""));
         ferma(timerEsito);
         timerEsito = m.dopo(RICOMPARSA, this::bastata);
     }
@@ -276,18 +307,23 @@ final class Logica {
     /** La ricarica ha funzionato: dopo un po' di successi prova ad aspettare meno. */
     private void bastata() {
         timerEsito = null;
-        if (++successi < SUCCESSI_PER_SCENDERE || attesa <= minimo) return;
+        successi++;
+        if (attesa <= minimo && successi >= SUCCESSI_PER_RIPROVARE && minimo > ATTESA_MINIMA) {
+            minimo = Math.max(ATTESA_MINIMA, minimo - PASSO); // forse quella volta era solo un'altra pubblicita'
+            m.scrivi("minimo", String.valueOf(minimo));
+        }
+        if (successi < SUCCESSI_PER_SCENDERE || attesa <= minimo) return;
         successi = 0;
         attesa = Math.max(minimo, attesa - PASSO);
         m.scrivi("attesa", String.valueOf(attesa));
         m.annota(String.format(Locale.ROOT, "Va bene: la prossima volta aspetto %.1fs", attesa / 1000.0));
     }
 
-    /** Troppo presto: aspetta di piu' e non scendere mai piu' fin li'. */
+    /** Troppo presto: aspetta di piu' e per un pezzo non scendere piu' fin li'. */
     private void nonBastata() {
         timerEsito = ferma(timerEsito);
         successi = 0;
-        minimo = Math.min(ATTESA_INIZIALE, Math.max(minimo, attesa + PASSO));
+        minimo = Math.min(3000, Math.max(minimo, attesa + PASSO));
         attesa = Math.min(ATTESA_MASSIMA, attesa + 2 * PASSO);
         m.scrivi("attesa", String.valueOf(attesa));
         m.scrivi("minimo", String.valueOf(minimo));
