@@ -1,63 +1,62 @@
 # Salta pubblicità su Android TV
 
-Chiude in automatico le pubblicità dell'app YouTube ufficiale su una Android TV, senza root.
-Gira direttamente sulla TV dentro [Termux](https://github.com/termux/termux-app) e si basa su
-[iSponsorBlockTV](https://github.com/dmunozv04/iSponsorBlockTV).
+Una piccola app che chiude da sola le pubblicità dell'app YouTube ufficiale su Android TV, anche quelle non saltabili. 37 KB, senza root, senza librerie esterne.
 
-## Installarlo con un'AI
+## Installarla con un'AI
 
 Serve un'AI che possa eseguire comandi su un computer collegato alla stessa rete della TV, per esempio Claude Code. Incolla questo messaggio:
 
-> Clona https://github.com/raccoon-buildlab/salta-pubblicita-tv e segui AGENTS.md. Cerca la mia TV nella rete di casa, controlla se il programma può funzionarci e dimmi l'esito. Installa solo dopo la mia conferma.
+> Clona https://github.com/raccoon-buildlab/salta-pubblicita-tv e segui AGENTS.md. Cerca la mia TV nella rete di casa, controlla se l'app può funzionarci e dimmi l'esito. Installa solo dopo la mia conferma.
 
-L'AI ti chiederà di attivare il debug sulla TV, accettare una o due richieste con il telecomando e leggerle il codice di collegamento di YouTube.
+L'AI ti chiederà di attivare il debug sulla TV, accettare una richiesta con il telecomando e leggerle il codice di collegamento di YouTube. Alla fine il debug si può spegnere.
 
 Per farlo a mano, i comandi sono gli stessi: vedi [AGENTS.md](AGENTS.md).
 
 ## Su quali TV funziona
 
-Android TV o Google TV con Android 7 o superiore, l'app YouTube ufficiale e il debug di rete. **È stato provato su una sola TV**: Philips, Android 14, circa 1,7 GB di RAM. `setup/controlla.sh` verifica i requisiti senza modificare nulla.
+Android TV o Google TV con Android 7 o superiore e l'app YouTube ufficiale. **È stata provata su una sola TV**: Philips, Android 14, circa 1,7 GB di RAM.
 
 ## Come funziona
 
-1. `yt-watch.sh` controlla se YouTube è in primo piano. Se sì avvia il programma; se YouTube resta chiuso per 60 secondi lo ferma.
-2. `isbtv-lite.py` riceve da YouTube il segnale che è partita una pubblicità e la mette in muto.
-3. Dopo 3 secondi ricarica lo stesso video: la pubblicità sparisce, anche se non è saltabile.
-4. Quando il video riparte controlla la posizione, la corregge se serve e toglie il muto.
+1. Android avvisa l'app quando YouTube inizia a riprodurre. L'app si collega a YouTube come farebbe un telefono usato da telecomando.
+2. YouTube segnala che è partita una pubblicità: l'app toglie l'audio. Se c'è il tasto Salta, lo preme.
+3. Dopo circa 2 secondi ricarica lo stesso video: la pubblicità sparisce.
+4. Rimette il video al punto giusto e ridà l'audio.
 
-Nelle prove la pubblicità spariva dopo 6,5-8,2 secondi. Con più pubblicità di fila le chiude una alla volta.
+Con la TV di prova una pubblicità a metà video viene chiusa in circa 6 secondi. Se ne arriva un'altra subito dopo, chiude anche quella. Salta inoltre le parti sponsorizzate segnalate su [SponsorBlock](https://sponsor.ajay.app).
+
+L'attesa del punto 3 si regola da sola tra 1,5 e 6 secondi: si accorcia finché funziona e si allunga se la pubblicità ricompare.
 
 ## File
 
 | File | A cosa serve |
 |---|---|
 | `AGENTS.md` | Guida passo per passo per un'AI |
-| `setup/` | Controllo, installazione, verifica e rimozione |
-| `termux/isbtv-lite.py` | Programma principale |
-| `termux/yt-watch.sh` | Avvia e ferma il programma insieme a YouTube |
-| `termux/keepalive.sh` | Controllo ogni 15 minuti tramite Termux:API |
-| `termux/pair.py` | Collega la TV e scrive la configurazione |
-| `tools/` | Strumenti di prova usati durante lo sviluppo |
+| `app/src/salta/Logica.java` | Le decisioni: quando ricaricare, da dove riprendere, quando togliere l'audio |
+| `app/src/salta/Telecomando.java` | Il collegamento con YouTube |
+| `app/src/salta/Segmenti.java` | Le parti sponsorizzate |
+| `app/src/salta/Ascolto.java` | L'aggancio ad Android, che avvia e tiene viva l'app |
+| `app/src/salta/Comando.java` | Stato, collegamento e diagnosi dal computer |
+| `app/test/salta/Prove.java` | Prove sul computer, senza TV |
+| `app/costruisci.ps1` | Lancia le prove e costruisce l'app |
 
-## Configurazione
+## Privacy
 
-`~/isbtv/config.json` sulla TV; un modello è in `config.example.json`.
-Contiene lo `screen_id`, che permette di comandare YouTube sulla TV: **non va pubblicato**.
-
-| Opzione | Predefinito | Significato |
-|---|---|---|
-| `fast_close_ads` | `true` | Chiude le pubblicità ricaricando il video |
-| `fast_close_delay` | `3.0` | Secondi di attesa prima della ricarica |
-| `try_seek_ad` | `false` | Prova a saltare alla fine della pubblicità (sulla TV provata viene ignorato) |
+- L'app chiede l'**accesso alle notifiche** perché è il modo in cui Android permette di sapere quale app sta riproducendo. Le notifiche non vengono lette: il manifest chiede ad Android di non consegnarle.
+- Si collega solo a `www.youtube.com` e `sponsor.ajay.app`. A SponsorBlock arrivano le prime 4 cifre dell'impronta del video, non il video che guardi; se salti una parte, anche l'identificativo di quella parte.
+- Il codice della TV permette di comandare YouTube: resta nella memoria privata dell'app e non compare nel diario.
 
 ## Limiti noti
 
-- Il debug di rete (ADB) della TV deve restare attivo. Non esporre la porta 5555 su Internet.
-- **Dopo un riavvio completo della TV il programma non resta attivo da solo.** Il controllo ogni 15 minuti lo fa ripartire, ma Android chiude Termux circa un minuto dopo. `keepalive.sh` ora lo tiene come lavoro attivo di Termux: correzione non ancora verificata. Finché non lo è, dopo un riavvio va rilanciato `setup/4-avvia.sh` o aperto Termux.
-- L'installazione da zero segue i passaggi usati sulla prima TV, ma non è ancora stata ripetuta su una seconda.
+- Il collegamento con YouTube non è documentato da Google: se cambia, l'app va aggiornata.
+- Non funziona con YouTube Kids.
 - Al massimo 3 ricariche ogni 2 minuti, per non entrare in un ciclo.
 - Chiudere le pubblicità in questo modo può violare i termini di servizio di YouTube. Il modo ufficiale per non averle è YouTube Premium.
 
+## Versione precedente
+
+Fino al tag `v1-python` il progetto usava Termux e iSponsorBlockTV. Per recuperarla: `git checkout v1-python`.
+
 ## Licenza
 
-GPL-3.0, come iSponsorBlockTV. Progetto indipendente, non affiliato a YouTube, Google o iSponsorBlockTV.
+GPL-3.0. Il codice è stato riscritto da zero, ma la conoscenza del collegamento con YouTube viene da [iSponsorBlockTV](https://github.com/dmunozv04/iSponsorBlockTV) e [pyytlounge](https://github.com/FabioGNR/pyytlounge). Progetto indipendente, non affiliato a YouTube o Google.
