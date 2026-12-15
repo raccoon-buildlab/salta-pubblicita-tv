@@ -61,6 +61,12 @@ final class Registro {
 
     /** Solo i campi che servono a capire i tempi. */
     static String breve(Map<String, Object> d) {
+        // per capire se YouTube dice quante pubblicita' ci sono: nomi di tutti i campi
+        if (d.containsKey("adVideoId")) return d.keySet() + " " + campi(d);
+        return campi(d);
+    }
+
+    private static String campi(Map<String, Object> d) {
         StringBuilder b = new StringBuilder();
         for (String k : UTILI) if (d.containsKey(k)) b.append(k).append('=').append(d.get(k)).append(' ');
         return b.toString();

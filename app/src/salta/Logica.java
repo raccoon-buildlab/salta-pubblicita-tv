@@ -2,9 +2,11 @@ package salta;
 
 import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Le decisioni: quando ricaricare, dove riprendere, quando togliere l'audio.
@@ -26,11 +28,10 @@ final class Logica {
         void annota(String testo);
     }
 
-    /** Con 1 secondo la pubblicita' ricompare: provato sulla TV il 15/12. */
-    static final long ATTESA_INIZIALE = 2000, ATTESA_MINIMA = 1500, ATTESA_MASSIMA = 6000;
+    static final long ATTESA_INIZIALE = 1000, ATTESA_MINIMA = 500, ATTESA_MASSIMA = 6000;
     private static final long PASSO = 500;
     private static final int SUCCESSI_PER_SCENDERE = 2, SUCCESSI_PER_RIPROVARE = 10;
-    private static final int MAX_RICARICHE = 3;
+    private static final int MAX_RICARICHE = 5;
     private static final long FINESTRA_RICARICHE = 120_000;
     /** Una pubblicita' entro questo tempo dalla ricarica vuol dire che la ricarica non e' bastata. */
     private static final long RICOMPARSA = 12_000;
@@ -58,6 +59,8 @@ final class Logica {
     private double riprendiDa;
     private long iniziataAlle, primaAlle, ultimoSegnale, ultimoSalta = -10_000;
     private Object timerRicarica, timerGuardia;
+    /** Quelle gia' viste in questa interruzione: YouTube ne mette spesso due diverse di fila. */
+    private final Set<String> serie = new HashSet<>();
 
     // ricarica
     private boolean ricaricando, spostato;
@@ -76,8 +79,8 @@ final class Logica {
 
     Logica(Mondo m) {
         this.m = m;
-        attesa = numero(m.leggi("attesa"), ATTESA_INIZIALE);
-        minimo = numero(m.leggi("minimo"), ATTESA_MINIMA);
+        attesa = numero(m.leggi("pausa"), ATTESA_INIZIALE);
+        minimo = numero(m.leggi("pausaMinima"), ATTESA_MINIMA);
         mutoNostro = "1".equals(m.leggi("muto"));
     }
 
@@ -231,10 +234,15 @@ final class Logica {
                 if (!ricomparsa) {
                     riprendiDa = videoDopo.equals(video) ? Math.max(0, posizioneOra() - MARGINE) : 0;
                     primaAlle = ora;
+                    serie.clear();
                 }
                 timerRicarica = ferma(timerRicarica);
             }
-            if (ricomparsa) nonBastata();
+            boolean nuova = serie.add(Json.testo(d, "adVideoId"));
+            if (ricomparsa) {
+                if (nuova && serie.size() < 3) m.annota("Seconda pubblicita' della serie");
+                else nonBastata();
+            }
             ricaricando = false;
             timerVerifica = ferma(timerVerifica);
             pubblicita = true;
@@ -318,12 +326,12 @@ final class Logica {
         successi++;
         if (attesa <= minimo && successi >= SUCCESSI_PER_RIPROVARE && minimo > ATTESA_MINIMA) {
             minimo = Math.max(ATTESA_MINIMA, minimo - PASSO); // forse quella volta era solo un'altra pubblicita'
-            m.scrivi("minimo", String.valueOf(minimo));
+            m.scrivi("pausaMinima", String.valueOf(minimo));
         }
         if (successi < SUCCESSI_PER_SCENDERE || attesa <= minimo) return;
         successi = 0;
         attesa = Math.max(minimo, attesa - PASSO);
-        m.scrivi("attesa", String.valueOf(attesa));
+        m.scrivi("pausa", String.valueOf(attesa));
         m.annota(String.format(Locale.ROOT, "Va bene: la prossima volta aspetto %.1fs", attesa / 1000.0));
     }
 
@@ -333,8 +341,8 @@ final class Logica {
         successi = 0;
         minimo = Math.min(3000, Math.max(minimo, attesa + PASSO));
         attesa = Math.min(ATTESA_MASSIMA, attesa + 2 * PASSO);
-        m.scrivi("attesa", String.valueOf(attesa));
-        m.scrivi("minimo", String.valueOf(minimo));
+        m.scrivi("pausa", String.valueOf(attesa));
+        m.scrivi("pausaMinima", String.valueOf(minimo));
         m.annota(String.format(Locale.ROOT, "Pubblicita' ricomparsa: attesa portata a %.1fs", attesa / 1000.0));
     }
 

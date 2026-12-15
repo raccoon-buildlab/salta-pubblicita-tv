@@ -36,7 +36,7 @@ public final class Prove {
         Logica l;
 
         Finto(String... mem) {
-            memoria.put("attesa", "3000");
+            memoria.put("pausa", "3000");
             for (int i = 0; i < mem.length; i += 2) memoria.put(mem[i], mem[i + 1]);
             l = new Logica(this);
         }
@@ -118,16 +118,16 @@ public final class Prove {
             f.passa(200_000);
             p += 200;
         }
-        verifica("scende a 2,5s", f.l.attesa() == 2500 && "2500".equals(f.memoria.get("attesa")));
+        verifica("scende a 2,5s", f.l.attesa() == 2500 && "2500".equals(f.memoria.get("pausa")));
 
         // ricomparsa: sale e non scende piu' fin li'
-        f = new Finto("attesa", "1500");
+        f = new Finto("pausa", "1500");
         f.video("A", 100);
         f.pubblicita("A");
         f.passa(1_500);
         f.passa(1_500);
         f.pubblicita("A");
-        verifica("sale a 2,5s", f.l.attesa() == 2500 && "2000".equals(f.memoria.get("minimo")));
+        verifica("sale a 2,5s", f.l.attesa() == 2500 && "2000".equals(f.memoria.get("pausaMinima")));
         f.passa(2_500);
         verifica("ricarica di nuovo dallo stesso punto", f.conta("setPlaylist") == 2
                 && f.ultimo("setPlaylist").contains("99.50"));
@@ -135,11 +135,25 @@ public final class Prove {
         f.passa(400);
         verifica("punto originale dopo due ricariche", f.ultimo("seekTo").contains("99.50"));
 
+        // due pubblicita' diverse di fila (15/12): e' una serie, l'attesa non c'entra
+        f = new Finto("pausa", "1000");
+        f.ev("nowPlaying", "videoId", "V", "state", "1", "currentTime", "500", "duration", "1000", "loadedTime", "560", "seekableEndTime", "1000");
+        f.ev("adPlaying", "adVideoId", "X", "contentVideoId", "V", "duration", "15");
+        f.passa(4_000);
+        f.ev("adPlaying", "adVideoId", "Y", "contentVideoId", "V", "duration", "12");
+        verifica("una serie non allunga l'attesa", f.l.attesa() == 1000);
+        f.passa(1_000);
+        f.suona(499.6);
+        verifica("chiude anche la seconda", f.conta("setPlaylist") == 2 && f.ultimo("setPlaylist").contains("499.50")
+                && f.ultimo("setVolume").contains("false"));
+        f.ev("adPlaying", "adVideoId", "Y", "contentVideoId", "V", "duration", "12");
+        verifica("la stessa che ricompare invece si'", f.l.attesa() == 2000);
+
         // limite
-        f = new Finto("attesa", "500");
+        f = new Finto("pausa", "500");
         f.video("A", 100);
-        for (int i = 0; i < 6; i++) { f.pubblicita("A"); f.passa(6_500); }
-        verifica("al massimo 3 ricariche in 2 minuti", f.conta("setPlaylist") == 3);
+        for (int i = 0; i < 8; i++) { f.pubblicita("A"); f.passa(6_500); }
+        verifica("al massimo 5 ricariche in 2 minuti", f.conta("setPlaylist") == 5);
 
         // a fine video
         f = new Finto();

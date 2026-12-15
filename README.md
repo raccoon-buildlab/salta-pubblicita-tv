@@ -20,12 +20,12 @@ Android TV o Google TV con Android 7 o superiore e l'app YouTube ufficiale. **È
 
 1. Android avvisa l'app quando YouTube inizia a riprodurre. L'app si collega a YouTube come farebbe un telefono usato da telecomando.
 2. YouTube segnala che è partita una pubblicità: l'app toglie l'audio. Se c'è il tasto Salta, lo preme.
-3. Dopo circa 2 secondi ricarica lo stesso video: la pubblicità sparisce.
+3. Dopo circa un secondo ricarica lo stesso video: la pubblicità sparisce.
 4. Rimette il video al punto giusto e ridà l'audio.
 
-Con la TV di prova una pubblicità a metà video viene chiusa in circa 6 secondi. Se ne arriva un'altra subito dopo, chiude anche quella. Salta inoltre le parti sponsorizzate segnalate su [SponsorBlock](https://sponsor.ajay.app).
+YouTube ne mette spesso due di fila: l'app chiude la prima e poi la seconda. Sulla TV di prova ogni ricarica richiede dai 2 ai 4 secondi, oltre all'attesa. Salta inoltre le parti sponsorizzate segnalate su [SponsorBlock](https://sponsor.ajay.app).
 
-L'attesa del punto 3 si regola da sola tra 1,5 e 6 secondi: si accorcia finché funziona e si allunga se la pubblicità ricompare.
+L'attesa del punto 3 si regola da sola tra 0,5 e 6 secondi: si accorcia finché funziona e si allunga se ricompare la stessa pubblicità.
 
 ## File
 
@@ -50,7 +50,7 @@ L'attesa del punto 3 si regola da sola tra 1,5 e 6 secondi: si accorcia finché 
 
 - Il collegamento con YouTube non è documentato da Google: se cambia, l'app va aggiornata.
 - Non funziona con YouTube Kids.
-- Al massimo 3 ricariche ogni 2 minuti, per non entrare in un ciclo.
+- Al massimo 5 ricariche ogni 2 minuti, per non entrare in un ciclo.
 - Chiudere le pubblicità in questo modo può violare i termini di servizio di YouTube. Il modo ufficiale per non averle è YouTube Premium.
 
 ## Versione precedente
