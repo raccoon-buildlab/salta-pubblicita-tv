@@ -38,6 +38,9 @@ final class Logica {
     /** Stato che YouTube manda mentre suona una pubblicita'. */
     private static final String IN_PUBBLICITA = "1081";
 
+    /** Meglio risentire mezzo secondo che perderlo. */
+    private static final double MARGINE = 0.5;
+
     private final Mondo m;
 
     // video
@@ -171,6 +174,11 @@ final class Logica {
         // quando si cambia o ricarica un video arriva ancora un ultimo evento di quello di prima
         boolean residuo = d.containsKey("loadedTime") && Json.numero(d, "loadedTime", 1) == 0
                 && Json.numero(d, "seekableEndTime", 1) == 0;
+        if (residuo && suona && inRiproduzione && dur > 0 && Math.abs(dur - durata) >= 1.5) {
+            // la pubblicita' ha gia' preso lo schermo: l'annuncio vero arriva oltre mezzo secondo dopo
+            congelaPosizione();
+            inRiproduzione = false;
+        }
         if (pos < 0 || dur <= 0 || residuo) return;
         // 1 vuol dire sempre "video in riproduzione"; gli altri stati valgono anche per le
         // pubblicita', che si riconoscono dalla durata diversa
@@ -221,7 +229,7 @@ final class Logica {
                 iniziataAlle = ora;
                 // dopo una nostra ricarica YouTube riparte da un punto vecchio: vale quello gia' salvato
                 if (!ricomparsa) {
-                    riprendiDa = videoDopo.equals(video) ? posizioneOra() : 0;
+                    riprendiDa = videoDopo.equals(video) ? Math.max(0, posizioneOra() - MARGINE) : 0;
                     primaAlle = ora;
                 }
                 timerRicarica = ferma(timerRicarica);

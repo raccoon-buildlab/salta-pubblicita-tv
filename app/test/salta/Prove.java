@@ -86,14 +86,14 @@ public final class Prove {
         f.passa(2_900);
         verifica("non ricarica prima dell'attesa", f.conta("setPlaylist") == 0);
         f.passa(200);
-        verifica("ricarica dal punto giusto", f.ultimo("setPlaylist").equals("setPlaylist[videoId, A, currentTime, 110.00]"));
+        verifica("ricarica dal punto giusto", f.ultimo("setPlaylist").equals("setPlaylist[videoId, A, currentTime, 109.50]"));
         f.ev("onStateChange", "duration", "1000", "currentTime", "90", "state", "1", "loadedTime", "0", "seekableEndTime", "0");
         f.passa(500);
         verifica("ignora l'evento residuo", f.ultimo("setVolume").contains("true"));
         f.ev("onAdStateChange", "adState", "0");
         f.suona(89);
         f.passa(400);
-        verifica("corregge il punto", f.ultimo("seekTo").equals("seekTo[newTime, 110.00]"));
+        verifica("corregge il punto", f.ultimo("seekTo").equals("seekTo[newTime, 109.50]"));
         verifica("ridà l'audio", f.ultimo("setVolume").contains("false"));
         f.ev("onAdStateChange", "adState", "1081");
         verifica("l'eco non rimette il muto", f.ultimo("setVolume").contains("false"));
@@ -130,10 +130,10 @@ public final class Prove {
         verifica("sale a 2,5s", f.l.attesa() == 2500 && "2000".equals(f.memoria.get("minimo")));
         f.passa(2_500);
         verifica("ricarica di nuovo dallo stesso punto", f.conta("setPlaylist") == 2
-                && f.ultimo("setPlaylist").contains("100.00"));
+                && f.ultimo("setPlaylist").contains("99.50"));
         f.suona(80);
         f.passa(400);
-        verifica("punto originale dopo due ricariche", f.ultimo("seekTo").contains("100.00"));
+        verifica("punto originale dopo due ricariche", f.ultimo("seekTo").contains("99.50"));
 
         // limite
         f = new Finto("attesa", "500");
@@ -211,6 +211,7 @@ public final class Prove {
         f = new Finto();
         f.ev("nowPlaying", "videoId", "V", "state", "1", "currentTime", "2547", "duration", "3050.521", "loadedTime", "2560", "seekableEndTime", "3050.4");
         f.ev("onStateChange", "state", "1", "currentTime", "0", "duration", "15", "loadedTime", "0", "seekableEndTime", "0");
+        f.passa(600); // il video e' gia' fermo: questo tempo non va contato
         f.ev("adPlaying", "adState", "-1", "currentTime", "0", "duration", "15.041", "contentVideoId", "V", "isSkipEnabled", "false");
         f.passa(3_000);
         f.ev("nowPlaying", "videoId", "V", "state", "3", "adState", "-1", "currentTime", "0", "duration", "0", "loadedTime", "0", "seekableEndTime", "0");
@@ -219,7 +220,7 @@ public final class Prove {
         verifica("non sposta prima del tempo", f.conta("seekTo") == 0);
         f.ev("onStateChange", "state", "-1", "currentTime", "2525", "duration", "3050.521", "loadedTime", "0", "seekableEndTime", "3050.4474");
         f.ev("onStateChange", "state", "3", "currentTime", "2525", "duration", "3050.521", "loadedTime", "0", "seekableEndTime", "3050.4474");
-        verifica("sposta mentre carica, una volta sola", f.conta("seekTo") == 1 && f.ultimo("seekTo").contains("2547.00"));
+        verifica("sposta mentre carica, una volta sola", f.conta("seekTo") == 1 && f.ultimo("seekTo").contains("2546.50"));
         verifica("resta muto finche' carica", f.conta("setVolume") == 1);
         f.ev("onStateChange", "state", "1", "currentTime", "2547.1", "duration", "3050.521", "loadedTime", "2560", "seekableEndTime", "3050.4474");
         f.passa(1_000);
