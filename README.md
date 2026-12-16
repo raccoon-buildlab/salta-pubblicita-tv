@@ -23,7 +23,7 @@ Android TV o Google TV con Android 7 o superiore e l'app YouTube ufficiale. **È
 3. Dopo circa un secondo ricarica lo stesso video: la pubblicità sparisce.
 4. Rimette il video al punto giusto e ridà l'audio.
 
-YouTube ne mette spesso due di fila: l'app chiude la prima e poi la seconda. Sulla TV di prova ogni ricarica richiede dai 2 ai 4 secondi, oltre all'attesa. Salta inoltre le parti sponsorizzate segnalate su [SponsorBlock](https://sponsor.ajay.app).
+YouTube ne mette spesso due di fila: l'app chiude la prima e poi la seconda. Sulla TV di prova, in una sera, 8 interruzioni su 8 sono state chiuse in 4,6-9,5 secondi: 7 erano coppie. Salta inoltre le parti sponsorizzate segnalate su [SponsorBlock](https://sponsor.ajay.app).
 
 L'attesa del punto 3 si regola da sola tra 0,5 e 6 secondi: si accorcia finché funziona e si allunga se ricompare la stessa pubblicità.
 
