@@ -199,7 +199,7 @@ public final class Prove {
         f.pubblicita("B");
         f.passa(3_000);
         verifica("all'inizio riparte da capo", f.ultimo("setPlaylist").equals("setPlaylist[videoId, B]"));
-        f.passa(10_000);
+        f.passa(26_000);
         verifica("audio di nuovo acceso anche senza conferma", f.ultimo("setVolume").contains("false"));
 
         // gli eventi veri della prima pubblicita' chiusa sulla TV (15/12): la durata del video non e' ancora nota
@@ -240,6 +240,25 @@ public final class Prove {
         f.passa(1_000);
         verifica("ripartito al punto giusto: audio e nessun altro spostamento", f.conta("seekTo") == 1 && f.ultimo("setVolume").contains("false"));
 
+        // eventi veri (16/12): la TV ci mette 8 secondi a eseguire la ricarica, poi carica da 1031 invece che da 1052
+        f = new Finto("pausa", "500");
+        f.ev("nowPlaying", "videoId", "V", "state", "1", "currentTime", "1052.55", "duration", "3050.521", "loadedTime", "1070", "seekableEndTime", "3050.4");
+        f.ev("adPlaying", "adVideoId", "X", "contentVideoId", "V", "duration", "12.381", "isSkipEnabled", "false");
+        f.passa(8_800);
+        f.ev("onStateChange", "state", "1081", "currentTime", "7.719", "duration", "12.381", "loadedTime", "0", "seekableEndTime", "0");
+        f.ev("nowPlaying", "videoId", "V", "state", "3", "adState", "-1", "currentTime", "0", "duration", "0", "loadedTime", "0", "seekableEndTime", "0");
+        f.ev("onAdStateChange", "adState", "0");
+        f.passa(1_100);
+        f.ev("onStateChange", "state", "-1", "currentTime", "1052", "duration", "3050", "loadedTime", "0", "seekableEndTime", "0");
+        f.ev("onStateChange", "state", "-1", "currentTime", "1031", "duration", "3050.521", "loadedTime", "1031", "seekableEndTime", "3050.4474");
+        verifica("TV lenta: sposta lo stesso al punto giusto", f.ultimo("seekTo").contains("1052.05"));
+        verifica("TV lenta: muto finche' non riparte", f.conta("setVolume") == 1);
+        f.passa(3_000);
+        f.ev("adPlaying", "adVideoId", "Y", "contentVideoId", "V", "duration", "15", "isSkipEnabled", "false");
+        f.passa(500);
+        verifica("TV lenta: la seconda pubblicita' non cambia il punto", f.ultimo("setPlaylist").contains("1052.05"));
+        f.ev("onStateChange", "state", "1", "currentTime", "1052.1", "duration", "3050.521", "loadedTime", "1060", "seekableEndTime", "3050.4474");
+        verifica("TV lenta: audio alla ripartenza", f.ultimo("setVolume").contains("false"));
         // video ripartito da solo, senza avviso di fine pubblicita'
         f = new Finto();
         f.video("A", 50);

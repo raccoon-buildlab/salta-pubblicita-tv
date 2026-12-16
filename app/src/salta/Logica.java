@@ -35,6 +35,8 @@ final class Logica {
     private static final long FINESTRA_RICARICHE = 120_000;
     /** Una pubblicita' entro questo tempo dalla ricarica vuol dire che la ricarica non e' bastata. */
     private static final long RICOMPARSA = 12_000;
+    /** Oltre, la ricarica e' persa. La TV a volte ci mette 8 secondi anche solo a eseguirla. */
+    private static final long RICARICA_PERSA = 25_000;
 
     /** Stato che YouTube manda mentre suona una pubblicita'. */
     private static final String IN_PUBBLICITA = "1081";
@@ -227,7 +229,7 @@ final class Logica {
             String c = Json.testo(d, "contentVideoId");
             videoDopo = c.isEmpty() ? video : c;
             servonoTratti(videoDopo);
-            boolean ricomparsa = ora - ultimaRicarica < RICOMPARSA;
+            boolean ricomparsa = ricaricando || ora - ultimaRicarica < RICOMPARSA;
             if (!pubblicita || ricaricando) {
                 iniziataAlle = ora;
                 // dopo una nostra ricarica YouTube riparte da un punto vecchio: vale quello gia' salvato
@@ -291,7 +293,7 @@ final class Logica {
         else m.comando("setPlaylist", "videoId", videoDopo);
         timerVerifica = ferma(timerVerifica);
         final long questa = ultimaRicarica;
-        m.dopo(9000, () -> { if (ricaricando && ultimaRicarica == questa) verifica(); });
+        m.dopo(RICARICA_PERSA, () -> { if (ricaricando && ultimaRicarica == questa) verifica(); });
     }
 
     private boolean puntoSbagliato() {
